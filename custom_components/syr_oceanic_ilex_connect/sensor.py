@@ -10,7 +10,12 @@ from homeassistant.components.sensor import (
     SensorEntity,
     SensorStateClass,
 )
-from homeassistant.const import UnitOfPressure, UnitOfTime, UnitOfVolume
+from homeassistant.const import (
+    UnitOfPressure,
+    UnitOfTime,
+    UnitOfVolume,
+    UnitOfVolumeFlowRate,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -35,7 +40,8 @@ SENSOR_MAP = [
     {
         "translation_key": "current_flow",
         "key": "getFLO",
-        "unit": UnitOfVolume.LITERS,
+        "unit": UnitOfVolumeFlowRate.LITERS_PER_MINUTE,
+        "device_class": SensorDeviceClass.VOLUME_FLOW_RATE,
         "state_class": SensorStateClass.MEASUREMENT,
     },
     {
