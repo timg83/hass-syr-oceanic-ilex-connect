@@ -1,6 +1,6 @@
 # 💧 Syr Oceanic i-Lex Connect Integration for Home Assistant
 
-[![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/custom-components/hacs)
+[![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
 
 Home Assistant integration for Syr Oceanic water softeners via the i-Lex Connect cloud service.
 
