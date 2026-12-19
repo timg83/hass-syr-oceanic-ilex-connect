@@ -54,7 +54,7 @@ The integration will automatically discover all devices linked to your account.
 ### Sensors
 
 #### Water Consumption
-- **Current Flow**: Real-time water flow rate (L)
+- **Current Flow**: Real-time water flow rate (L/min)
 - **Water Used Today**: Today's water consumption (m³)
 - **Water Used Yesterday**: Yesterday's water consumption (m³)
 - **Water Used This Week**: Current week's water consumption (m³)
