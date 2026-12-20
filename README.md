@@ -1,6 +1,5 @@
 # Syr Oceanic i-Lex Connect Integration for Home Assistant
 
-[![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
 [![GitHub Release](https://img.shields.io/github/v/release/timg83/hass-syr-oceanic-ilex-connect)](https://github.com/timg83/hass-syr-oceanic-ilex-connect/releases)
 [![Validate](https://github.com/timg83/hass-syr-oceanic-ilex-connect/actions/workflows/validate.yaml/badge.svg)](https://github.com/timg83/hass-syr-oceanic-ilex-connect/actions/workflows/validate.yaml)
 
@@ -20,30 +19,48 @@ Home Assistant integration for Syr Oceanic water softeners via the i-Lex Connect
 
 ## Installation
 
-### HACS (recommended)
+<!-- ha-marketplace:exclude-start -->
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=timg83&repository=hass-syr-oceanic-ilex-connect&category=integration)
+
+The button opens Syr Oceanic i-Lex Connect in the Marketplace of your Home Assistant, and offers to add the repository first.
+
+### Marketplace (Home Assistant 2026.11 and newer)
+
+This integration is not in the Marketplace catalog yet, so you add it from its link. Click the button, or:
+
+1. Go to **Settings → Marketplace**. The first time, accept the community-content warning.
+2. In the upper-right corner, select **Add from link**.
+3. Under **GitHub link**, enter `timg83/hass-syr-oceanic-ilex-connect` and select **Add**. If you have not connected GitHub yet, the Marketplace asks you to do so first.
+4. Open **Syr Oceanic i-Lex Connect**, select **Install**, check the version, and select **Install** again.
+5. Continue with [Configuration](#configuration). If Home Assistant asks for a restart, restart first.
+
+Already installed it through HACS? You don't need to do anything. Home Assistant moved it to the Marketplace when you updated to 2026.11, and it keeps receiving updates.
+
+<details>
+<summary>HACS (Home Assistant 2026.10 and older)</summary>
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=timg83&repository=hass-syr-oceanic-ilex-connect&category=integration)
 
-1. Click the button above to open the repository in HACS, and confirm adding it.
-2. Click **Download** and confirm.
-3. Restart Home Assistant.
-
-<details>
-<summary>Without the button</summary>
-
-1. In Home Assistant, open **HACS**.
-2. Open the menu (⋮) in the top right corner and choose **Custom repositories**.
-3. Enter `https://github.com/timg83/hass-syr-oceanic-ilex-connect`, choose type **Integration** and click **Add**.
-4. Search for **Syr Oceanic i-Lex Connect**, open it and click **Download**.
-5. Restart Home Assistant.
+Click the button, or in HACS open the menu (⋮) → **Custom repositories**, add `https://github.com/timg83/hass-syr-oceanic-ilex-connect` with type **Integration**. Then open **Syr Oceanic i-Lex Connect**, select **Download**, and restart Home Assistant.
 
 </details>
 
-### Manual installation
+### Manual
 
 1. Download the source code of the [latest release](https://github.com/timg83/hass-syr-oceanic-ilex-connect/releases/latest).
-2. Copy the `custom_components/syr_oceanic_ilex_connect` folder to the `custom_components` folder of your Home Assistant configuration directory (create it if needed).
+2. Copy its `custom_components/syr_oceanic_ilex_connect` folder into the `custom_components` folder of your Home Assistant configuration directory, so you get `config/custom_components/syr_oceanic_ilex_connect/`.
 3. Restart Home Assistant.
+
+A manual install doesn't get update notifications.
+<!-- ha-marketplace:exclude-end -->
+
+### Updating
+
+New versions appear under **Settings → Updates**. After updating, restart Home Assistant (the Marketplace raises a repair with a restart button).
+
+### Removing
+
+In the Marketplace, open **Syr Oceanic i-Lex Connect**, then ⋮ → **Uninstall**. While the integration is still set up, select **Delete and uninstall** to remove its entry, devices and entities as well. On HACS (2026.10 and older), first delete the integration under **Settings → Devices & services**, then open it in HACS and select ⋮ → **Remove**.
 
 ## Configuration
 
@@ -119,9 +136,9 @@ The integration automatically handles session renewal. If authentication fails:
 
 If you can't find the integration after installation:
 
-1. Ensure you've restarted Home Assistant after installation
+1. Restart Home Assistant, and refresh your browser
 2. Check the Home Assistant logs for errors
-3. Verify the integration files are in `custom_components/syr_oceanic_ilex_connect/`
+3. For a manual install, verify the integration files are in `custom_components/syr_oceanic_ilex_connect/`
 
 ### No Devices Found
 
