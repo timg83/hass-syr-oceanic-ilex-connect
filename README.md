@@ -1,6 +1,8 @@
 # Syr Oceanic i-Lex Connect Integration for Home Assistant
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
+[![GitHub Release](https://img.shields.io/github/v/release/timg83/hass-syr-oceanic-ilex-connect)](https://github.com/timg83/hass-syr-oceanic-ilex-connect/releases)
+[![Validate](https://github.com/timg83/hass-syr-oceanic-ilex-connect/actions/workflows/validate.yaml/badge.svg)](https://github.com/timg83/hass-syr-oceanic-ilex-connect/actions/workflows/validate.yaml)
 
 Home Assistant integration for Syr Oceanic water softeners via the i-Lex Connect cloud service.
 
@@ -18,34 +20,40 @@ Home Assistant integration for Syr Oceanic water softeners via the i-Lex Connect
 
 ## Installation
 
-### HACS (Recommended)
+### HACS (recommended)
 
-1. Open HACS in Home Assistant
-2. Click on "Integrations"
-3. Click the three dots in the top right corner
-4. Select "Custom repositories"
-5. Add this repository URL and select "Integration" as the category
-6. Click "Download" on the Syr Oceanic i-Lex Connect integration
-7. Restart Home Assistant
-8. Go to Settings → Devices & Services → Add Integration
-9. Search for "Syr Oceanic i-Lex Connect"
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=timg83&repository=hass-syr-oceanic-ilex-connect&category=integration)
 
-### Manual Installation
+1. Click the button above to open the repository in HACS, and confirm adding it.
+2. Click **Download** and confirm.
+3. Restart Home Assistant.
 
-1. Copy the `syr_oceanic_ilex_connect` folder to your `custom_components` directory
-2. Restart Home Assistant
-3. Go to Settings → Devices & Services → Add Integration
-4. Search for "Syr Oceanic i-Lex Connect"
+<details>
+<summary>Without the button</summary>
+
+1. In Home Assistant, open **HACS**.
+2. Open the menu (⋮) in the top right corner and choose **Custom repositories**.
+3. Enter `https://github.com/timg83/hass-syr-oceanic-ilex-connect`, choose type **Integration** and click **Add**.
+4. Search for **Syr Oceanic i-Lex Connect**, open it and click **Download**.
+5. Restart Home Assistant.
+
+</details>
+
+### Manual installation
+
+1. Download the source code of the [latest release](https://github.com/timg83/hass-syr-oceanic-ilex-connect/releases/latest).
+2. Copy the `custom_components/syr_oceanic_ilex_connect` folder to the `custom_components` folder of your Home Assistant configuration directory (create it if needed).
+3. Restart Home Assistant.
 
 ## Configuration
 
-1. Go to **Settings** → **Devices & Services**
-2. Click **+ Add Integration**
-3. Search for **Syr Oceanic i-Lex Connect**
-4. Enter your i-Lex Connect credentials:
+[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=syr_oceanic_ilex_connect)
+
+1. Click the button above, or go to **Settings** → **Devices & services**, click **Add integration** and search for **Syr Oceanic i-Lex Connect**.
+2. Enter your i-Lex Connect credentials:
    - **Username**: Your i-Lex Connect account username
    - **Password**: Your i-Lex Connect account password
-5. Click **Submit**
+3. Click **Submit**.
 
 The integration will automatically discover all devices linked to your account.
 
