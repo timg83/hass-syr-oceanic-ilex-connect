@@ -17,6 +17,10 @@ from .entity import ILexEntity
 _LOGGER = logging.getLogger(__name__)
 
 
+# Entities only read the coordinator's data, so updates need no limit.
+PARALLEL_UPDATES = 0
+
+
 def _check_bool(value: Any) -> bool:
     """Check if value is truthy."""
     return bool(value)

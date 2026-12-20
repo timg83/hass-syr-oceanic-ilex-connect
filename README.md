@@ -2,6 +2,7 @@
 
 [![GitHub Release](https://img.shields.io/github/v/release/timg83/hass-syr-oceanic-ilex-connect)](https://github.com/timg83/hass-syr-oceanic-ilex-connect/releases)
 [![Validate](https://github.com/timg83/hass-syr-oceanic-ilex-connect/actions/workflows/validate.yaml/badge.svg)](https://github.com/timg83/hass-syr-oceanic-ilex-connect/actions/workflows/validate.yaml)
+[![Tests](https://github.com/timg83/hass-syr-oceanic-ilex-connect/actions/workflows/tests.yaml/badge.svg)](https://github.com/timg83/hass-syr-oceanic-ilex-connect/actions/workflows/tests.yaml)
 
 Home Assistant integration for Syr Oceanic water softeners via the i-Lex Connect cloud service.
 
