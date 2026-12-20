@@ -28,6 +28,10 @@ from .entity import ILexEntity
 
 _LOGGER = logging.getLogger(__name__)
 
+# Entities only read the coordinator's data, so updates need no limit.
+PARALLEL_UPDATES = 0
+
+
 SENSOR_MAP = [
     {
         "translation_key": "water_pressure",
