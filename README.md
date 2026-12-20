@@ -80,7 +80,7 @@ The integration will automatically discover all devices linked to your account.
 ### Binary Sensors
 
 - **Alarm Active**: Indicates if an alarm is active
-- **Connected**: Device connection status
+- **Connected**: On while the device is online and Home Assistant receives its live data. Stays available when the device is offline, so you can use it in automations.
 - **Network Connected**: Network connectivity status
 - **Regeneration Active**: Indicates if regeneration is in progress
 
@@ -120,8 +120,14 @@ If you can't find the integration after installation:
 If no devices appear after configuration:
 
 1. Verify your credentials are correct
-2. Check that your device is online in the i-Lex Connect portal
+2. Check that your device is registered to your account in the i-Lex Connect portal
 3. Check the integration logs for API errors
+
+### Sensors Unavailable
+
+When the device is offline in the i-Lex Connect cloud, or its live data cannot be fetched, its sensors are unavailable instead of showing outdated values, and **Connected** is off. They recover on their own once the device is back online; no reload is needed.
+
+The integration logs one line at info level when a device becomes unavailable (with the reason) and one when it is available again.
 
 ## Support
 
