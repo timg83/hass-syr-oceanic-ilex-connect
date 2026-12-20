@@ -14,9 +14,18 @@ Home Assistant integration for Syr Oceanic water softeners via the i-Lex Connect
 - **Energy Dashboard Integration**: Track water consumption in the Home Assistant energy dashboard
 - **Automatic Session Management**: Handles authentication and session renewal automatically
 
+## Use Cases
+
+- **Get warned about problems**: send a notification when the softener raises an alarm, or when it goes offline.
+- **Spot leaks**: water that keeps flowing for hours while nobody is home usually means a leak or a running tap.
+- **Know your water use**: follow daily, weekly and monthly consumption, and add it to the Energy Dashboard.
+- **Keep the softener working**: see how much softening capacity is left, when it last regenerated, and whether the outgoing water is still soft.
+
 ## Supported Devices
 
-- Syr Oceanic water softeners with i-Lex Connect module (L20, L10, etc.)
+- Syr Oceanic water softeners that are linked to an i-Lex Connect account. Tested with the Oceanic L20.
+
+The integration adds every Oceanic device of the account. Devices of other brands in the same account are ignored.
 
 ## Installation
 
@@ -73,7 +82,17 @@ In the Marketplace, open **Syr Oceanic i-Lex Connect**, then ⋮ → **Uninstall
    - **Password**: Your i-Lex Connect account password
 3. Click **Submit**.
 
-The integration will automatically discover all devices linked to your account.
+The integration will automatically discover all devices linked to your account. Devices you add to the account later appear on their own, without a reload.
+
+### Changing the credentials
+
+To change the password or username of the account, go to **Settings** → **Devices & services** → **Syr Oceanic i-Lex Connect**, open the menu (⋮) of the entry and select **Reconfigure**. The credentials must belong to the same i-Lex Connect account; to use another account, add the integration again.
+
+## Data Updates
+
+The integration polls the i-Lex Connect cloud every 30 seconds. Each poll requests the list of devices and the live data of every device. The softener itself sends its data to the cloud, so a change on the device can take a while longer to show up in Home Assistant.
+
+When the session with i-Lex Connect expires, the integration logs in again on its own.
 
 ## Entities
 
@@ -98,17 +117,19 @@ The integration will automatically discover all devices linked to your account.
 - **Outbound Water Hardness**: Output water hardness (°fH)
 
 #### Regeneration Statistics
-- **Last Regeneration**: Timestamp of last regeneration cycle
-- **Normal Regenerations**: Count of normal regeneration cycles
-- **Service Regenerations**: Count of service regeneration cycles
-- **Incomplete Regenerations**: Count of incomplete regeneration cycles
+- **Last Regeneration**: Date and time of the last regeneration cycle
+- **Normal Regenerations**: Count of normal regeneration cycles *(diagnostic)*
+- **Service Regenerations**: Count of service regeneration cycles *(diagnostic)*
+- **Incomplete Regenerations**: Count of incomplete regeneration cycles *(diagnostic)*
 
 ### Binary Sensors
 
 - **Alarm Active**: Indicates if an alarm is active
-- **Connected**: On while the device is online and Home Assistant receives its live data. Stays available when the device is offline, so you can use it in automations.
-- **Network Connected**: Network connectivity status
+- **Connected**: On while the device is online and Home Assistant receives its live data. Stays available when the device is offline, so you can use it in automations. *(diagnostic)*
+- **Network Connected**: Network connectivity status *(diagnostic)*
 - **Regeneration Active**: Indicates if regeneration is in progress
+
+Entities marked *diagnostic* are shown under **Diagnostic** on the device page and are left out of automatically generated dashboards.
 
 ## Energy Dashboard
 
@@ -121,17 +142,84 @@ The integration is fully compatible with Home Assistant's Energy Dashboard:
 
 The **Total Usage** sensor uses `TOTAL_INCREASING` state class, making it ideal for long-term tracking in the energy dashboard.
 
+## Examples
+
+Replace the entity IDs with yours; they start with the name of your device, such as `syr_oceanic_l20`.
+
+### Notify on an alarm
+
+```yaml
+automation:
+  - alias: "Water softener alarm"
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.syr_oceanic_l20_alarm_active
+        to: "on"
+    actions:
+      - action: notify.notify
+        data:
+          title: "Water softener alarm"
+          message: "The water softener reports an alarm. Check the device."
+```
+
+### Notify when the softener is offline
+
+```yaml
+automation:
+  - alias: "Water softener offline"
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.syr_oceanic_l20_connected
+        to: "off"
+        for: "01:00:00"
+    actions:
+      - action: notify.notify
+        data:
+          message: "The water softener has been offline for an hour."
+```
+
+### Detect a possible leak
+
+```yaml
+automation:
+  - alias: "Possible water leak"
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.syr_oceanic_l20_current_flow
+        above: 0
+        for: "02:00:00"
+    actions:
+      - action: notify.notify
+        data:
+          message: "Water has been flowing for two hours without a break."
+```
+
+## Known Limitations
+
+- **Cloud only**: the integration needs the i-Lex Connect cloud. When the cloud or your internet connection is down, the entities are unavailable. The local API of the device is not used.
+- **Read only**: you cannot change settings or start a regeneration from Home Assistant.
+- **Polling delay**: values are at most 30 seconds old in Home Assistant, plus the time the device takes to report to the cloud. Short bursts of flow can be missed.
+- **Water hardness** is shown in French degrees (°fH), as the device reports it. 1 °fH = 0.56 °dH.
+- **Last Regeneration** is read in the time zone of Home Assistant, as the device reports local time without a time zone.
+- **Closed periods** (yesterday, last week, last month) have no long-term statistics: they are a fixed figure per period. Use **Total Usage** for statistics.
+
 ## Troubleshooting
 
-### Session Expired Errors
+### Authentication Failed
 
-The integration automatically handles session renewal. If authentication fails:
+The integration renews expired sessions on its own. When i-Lex Connect rejects the password, for instance after you changed it:
 
-1. You'll receive a notification in Home Assistant
-2. Go to **Settings** → **Devices & Services**
-3. Click **Configure** on the Syr Oceanic integration
-4. Re-enter your password
-5. Click **Submit**
+1. Home Assistant shows a notification that the integration needs your attention.
+2. Go to **Settings** → **Devices & services** and select **Reconfigure** on the Syr Oceanic i-Lex Connect card.
+3. Enter the password and select **Submit**.
+
+### Diagnostics
+
+When you report an issue, attach the diagnostics: go to **Settings** → **Devices & services** → **Syr Oceanic i-Lex Connect**, open the menu (⋮) of the entry and select **Download diagnostics**. The file contains the data the integration received, without your credentials, serial numbers or network addresses.
+
+### Removing a Device
+
+A device that is no longer in your i-Lex Connect account stays in Home Assistant with unavailable entities. To remove it, open the device and select **Delete** in its menu (⋮). Home Assistant only offers this for devices the account no longer reports.
 
 ### Integration Not Found
 

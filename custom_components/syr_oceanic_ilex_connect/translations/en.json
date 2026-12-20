@@ -2,7 +2,9 @@
     "config": {
         "abort": {
             "already_configured": "Device is already configured",
-            "reauth_successful": "Re-authentication was successful"
+            "reauth_successful": "Re-authentication was successful",
+            "reconfigure_successful": "Re-configuration was successful",
+            "wrong_account": "The credentials belong to a different i-Lex Connect account. Add that account as a new integration instead."
         },
         "error": {
             "cannot_connect": "Failed to connect",
@@ -16,6 +18,18 @@
                 },
                 "description": "Your session has expired. Please enter your password for {username} to reconnect.",
                 "title": "Reauthenticate i-Lex Connect"
+            },
+            "reconfigure": {
+                "data": {
+                    "password": "Password",
+                    "username": "Username"
+                },
+                "data_description": {
+                    "password": "Your i-Lex Connect account password",
+                    "username": "Your i-Lex Connect account username"
+                },
+                "description": "Enter the current credentials of your i-Lex Connect account.",
+                "title": "Change i-Lex Connect credentials"
             },
             "user": {
                 "data": {
@@ -53,6 +67,9 @@
             "days_remaining": {
                 "name": "Days remaining"
             },
+            "inbound_water_hardness": {
+                "name": "Inbound water hardness"
+            },
             "incomplete_regenerations": {
                 "name": "Incomplete regenerations"
             },
@@ -61,6 +78,9 @@
             },
             "normal_regenerations": {
                 "name": "Normal regenerations"
+            },
+            "outbound_water_hardness": {
+                "name": "Outbound water hardness"
             },
             "remaining_capacity": {
                 "name": "Remaining capacity"
@@ -94,13 +114,18 @@
             },
             "water_used_yesterday": {
                 "name": "Water used yesterday"
-            },
-            "inbound_water_hardness": {
-                "name": "Inbound water hardness"
-            },
-            "outbound_water_hardness": {
-                "name": "Outbound water hardness"
             }
+        }
+    },
+    "exceptions": {
+        "auth_failed": {
+            "message": "i-Lex Connect rejected the username or password. Please re-authenticate."
+        },
+        "cannot_connect": {
+            "message": "Could not connect to i-Lex Connect: {error}"
+        },
+        "update_failed": {
+            "message": "Error fetching data from i-Lex Connect: {error}"
         }
     }
 }

@@ -2,7 +2,9 @@
   "config": {
     "abort": {
       "already_configured": "[%key:common::config_flow::abort::already_configured_device%]",
-      "reauth_successful": "[%key:common::config_flow::abort::reauth_successful%]"
+      "reauth_successful": "[%key:common::config_flow::abort::reauth_successful%]",
+      "reconfigure_successful": "[%key:common::config_flow::abort::reconfigure_successful%]",
+      "wrong_account": "The credentials belong to a different i-Lex Connect account. Add that account as a new integration instead."
     },
     "error": {
       "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]",
@@ -27,6 +29,18 @@
         "description": "Your session has expired. Please enter your password for {username} to reconnect.",
         "data": {
           "password": "[%key:common::config_flow::data::password%]"
+        }
+      },
+      "reconfigure": {
+        "title": "Change i-Lex Connect credentials",
+        "description": "Enter the current credentials of your i-Lex Connect account.",
+        "data": {
+          "username": "[%key:common::config_flow::data::username%]",
+          "password": "[%key:common::config_flow::data::password%]"
+        },
+        "data_description": {
+          "username": "Your i-Lex Connect account username",
+          "password": "Your i-Lex Connect account password"
         }
       }
     }
@@ -101,6 +115,17 @@
       "outbound_water_hardness": {
         "name": "Outbound water hardness"
       }
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "i-Lex Connect rejected the username or password. Please re-authenticate."
+    },
+    "cannot_connect": {
+      "message": "Could not connect to i-Lex Connect: {error}"
+    },
+    "update_failed": {
+      "message": "Error fetching data from i-Lex Connect: {error}"
     }
   }
 }

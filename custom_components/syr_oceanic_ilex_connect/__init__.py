@@ -39,11 +39,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ILexConfigEntry) -> bool
         await api.login()
     except ILexAuthError as err:
         raise ConfigEntryAuthFailed(
-            "Authentication failed. Please re-authenticate."
+            translation_domain=DOMAIN, translation_key="auth_failed"
         ) from err
     except (aiohttp.ClientError, TimeoutError) as err:
         raise ConfigEntryNotReady(
-            f"Could not connect to i-Lex Connect: {err}"
+            translation_domain=DOMAIN,
+            translation_key="cannot_connect",
+            translation_placeholders={"error": repr(err)},
         ) from err
 
     coordinator = ILexDataUpdateCoordinator(hass, api, entry)

@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
+    SensorEntityDescription,
     SensorStateClass,
 )
 from homeassistant.const import (
+    EntityCategory,
     UnitOfPressure,
     UnitOfTime,
     UnitOfVolume,
@@ -19,6 +24,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
+from homeassistant.util import dt as dt_util
 
 if TYPE_CHECKING:
     from . import ILexConfigEntry
@@ -31,97 +37,121 @@ _LOGGER = logging.getLogger(__name__)
 # Entities only read the coordinator's data, so updates need no limit.
 PARALLEL_UPDATES = 0
 
+# The device reports local time, e.g. "03:54:45 13.12.2026".
+_TIMESTAMP_FORMAT = "%H:%M:%S %d.%m.%Y"
 
-SENSOR_MAP = [
-    {
-        "translation_key": "water_pressure",
-        "key": "getPRS",
-        "unit": UnitOfPressure.BAR,
-        "device_class": SensorDeviceClass.PRESSURE,
-        "state_class": SensorStateClass.MEASUREMENT,
-    },
-    {
-        "translation_key": "current_flow",
-        "key": "getFLO",
-        "unit": UnitOfVolumeFlowRate.LITERS_PER_MINUTE,
-        "device_class": SensorDeviceClass.VOLUME_FLOW_RATE,
-        "state_class": SensorStateClass.MEASUREMENT,
-    },
-    {
-        "translation_key": "remaining_capacity",
-        "key": "getRES",
-        "unit": UnitOfVolume.LITERS,
-        "state_class": SensorStateClass.MEASUREMENT,
-    },
-    {
-        "translation_key": "water_used_today",
-        "key": "getTOF",
-        "unit": UnitOfVolume.CUBIC_METERS,
-        "device_class": SensorDeviceClass.WATER,
-        "state_class": SensorStateClass.TOTAL_INCREASING,
-    },
-    {
-        "translation_key": "water_used_yesterday",
-        "key": "getYEF",
-        "unit": UnitOfVolume.CUBIC_METERS,
-        "device_class": SensorDeviceClass.WATER,
-    },
-    {
-        "translation_key": "water_used_current_week",
-        "key": "getCWF",
-        "unit": UnitOfVolume.CUBIC_METERS,
-        "device_class": SensorDeviceClass.WATER,
-        "state_class": SensorStateClass.TOTAL_INCREASING,
-    },
-    {
-        "translation_key": "water_used_last_week",
-        "key": "getLWF",
-        "unit": UnitOfVolume.CUBIC_METERS,
-        "device_class": SensorDeviceClass.WATER,
-    },
-    {
-        "translation_key": "water_used_current_month",
-        "key": "getCMF",
-        "unit": UnitOfVolume.CUBIC_METERS,
-        "device_class": SensorDeviceClass.WATER,
-        "state_class": SensorStateClass.TOTAL_INCREASING,
-    },
-    {
-        "translation_key": "water_used_last_month",
-        "key": "getLMF",
-        "unit": UnitOfVolume.CUBIC_METERS,
-        "device_class": SensorDeviceClass.WATER,
-    },
-    {"translation_key": "days_remaining", "key": "getRPD", "unit": UnitOfTime.DAYS},
-    {
-        "translation_key": "total_usage",
-        "key": "getCOF",
-        "unit": UnitOfVolume.CUBIC_METERS,
-        "device_class": SensorDeviceClass.WATER,
-        "state_class": SensorStateClass.TOTAL_INCREASING,
-    },
-    {
-        "translation_key": "total_usage_hard_water",
-        "key": "getUWF",
-        "unit": UnitOfVolume.CUBIC_METERS,
-        "device_class": SensorDeviceClass.WATER,
-        "state_class": SensorStateClass.TOTAL_INCREASING,
-    },
-    {"translation_key": "last_regeneration", "key": "getLAR"},
-    {"translation_key": "normal_regenerations", "key": "getNOR"},
-    {"translation_key": "service_regenerations", "key": "getSRE"},
-    {"translation_key": "incomplete_regenerations", "key": "getINR"},
-    {
-        "translation_key": "inbound_water_hardness",
-        "key": "getIWH",
-        "unit": FRENCH_DEGREE_HARDNESS,
-    },
-    {
-        "translation_key": "outbound_water_hardness",
-        "key": "getOWH",
-        "unit": FRENCH_DEGREE_HARDNESS,
-    },
-]
+
+def _to_float(value: Any) -> float:
+    return float(value)
+
+
+def _to_int(value: Any) -> int:
+    return int(float(value))
+
+
+def _to_timestamp(value: Any) -> datetime:
+    return datetime.strptime(str(value), _TIMESTAMP_FORMAT).replace(
+        tzinfo=dt_util.get_default_time_zone()
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class ILexSensorEntityDescription(SensorEntityDescription):
+    """Describes a Syr Oceanic sensor; key is the field in the live data."""
+
+    value_fn: Callable[[Any], StateType | datetime] = _to_float
+
+
+def _water(key: str, translation_key: str, **kwargs: Any) -> ILexSensorEntityDescription:
+    return ILexSensorEntityDescription(
+        key=key,
+        translation_key=translation_key,
+        native_unit_of_measurement=UnitOfVolume.CUBIC_METERS,
+        device_class=SensorDeviceClass.WATER,
+        **kwargs,
+    )
+
+
+def _regenerations(key: str, translation_key: str) -> ILexSensorEntityDescription:
+    return ILexSensorEntityDescription(
+        key=key,
+        translation_key=translation_key,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=_to_int,
+    )
+
+
+SENSORS: tuple[ILexSensorEntityDescription, ...] = (
+    ILexSensorEntityDescription(
+        key="getPRS",
+        translation_key="water_pressure",
+        native_unit_of_measurement=UnitOfPressure.BAR,
+        device_class=SensorDeviceClass.PRESSURE,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    ILexSensorEntityDescription(
+        key="getFLO",
+        translation_key="current_flow",
+        native_unit_of_measurement=UnitOfVolumeFlowRate.LITERS_PER_MINUTE,
+        device_class=SensorDeviceClass.VOLUME_FLOW_RATE,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    ILexSensorEntityDescription(
+        key="getRES",
+        translation_key="remaining_capacity",
+        native_unit_of_measurement=UnitOfVolume.LITERS,
+        device_class=SensorDeviceClass.VOLUME_STORAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    # Running periods count up and reset; closed periods are a fixed figure
+    # that changes once per period, so they get no state class.
+    _water("getTOF", "water_used_today", state_class=SensorStateClass.TOTAL_INCREASING),
+    _water("getYEF", "water_used_yesterday"),
+    _water(
+        "getCWF",
+        "water_used_current_week",
+        state_class=SensorStateClass.TOTAL_INCREASING,
+    ),
+    _water("getLWF", "water_used_last_week"),
+    _water(
+        "getCMF",
+        "water_used_current_month",
+        state_class=SensorStateClass.TOTAL_INCREASING,
+    ),
+    _water("getLMF", "water_used_last_month"),
+    ILexSensorEntityDescription(
+        key="getRPD",
+        translation_key="days_remaining",
+        native_unit_of_measurement=UnitOfTime.DAYS,
+        device_class=SensorDeviceClass.DURATION,
+    ),
+    _water("getCOF", "total_usage", state_class=SensorStateClass.TOTAL_INCREASING),
+    _water(
+        "getUWF",
+        "total_usage_hard_water",
+        state_class=SensorStateClass.TOTAL_INCREASING,
+    ),
+    ILexSensorEntityDescription(
+        key="getLAR",
+        translation_key="last_regeneration",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        value_fn=_to_timestamp,
+    ),
+    _regenerations("getNOR", "normal_regenerations"),
+    _regenerations("getSRE", "service_regenerations"),
+    _regenerations("getINR", "incomplete_regenerations"),
+    ILexSensorEntityDescription(
+        key="getIWH",
+        translation_key="inbound_water_hardness",
+        native_unit_of_measurement=FRENCH_DEGREE_HARDNESS,
+    ),
+    ILexSensorEntityDescription(
+        key="getOWH",
+        translation_key="outbound_water_hardness",
+        native_unit_of_measurement=FRENCH_DEGREE_HARDNESS,
+    ),
+)
 
 
 async def async_setup_entry(
@@ -142,9 +172,9 @@ async def async_setup_entry(
         known_serials.update(new_serials)
         _LOGGER.debug("Creating sensors for device(s) %s", sorted(new_serials))
         async_add_entities(
-            ILexSensor(coordinator, serial, sensor_def)
+            ILexSensor(coordinator, serial, description)
             for serial in new_serials
-            for sensor_def in SENSOR_MAP
+            for description in SENSORS
         )
 
     _add_new_devices()
@@ -154,47 +184,31 @@ async def async_setup_entry(
 class ILexSensor(ILexEntity, SensorEntity):
     """Representation of a Syr Oceanic sensor."""
 
+    entity_description: ILexSensorEntityDescription
+
     def __init__(
         self,
         coordinator: ILexDataUpdateCoordinator,
         serial: str,
-        sensor_def: dict[str, str],
+        description: ILexSensorEntityDescription,
     ) -> None:
         """Initialize the sensor."""
         super().__init__(coordinator, serial)
-        self.sensor_def = sensor_def
-        self._attr_translation_key = sensor_def["translation_key"]
-        self._attr_unique_id = f"{serial}_{sensor_def['key']}"
-        self._attr_native_unit_of_measurement = sensor_def.get("unit")
-        self._attr_device_class = sensor_def.get("device_class")
-        self._attr_state_class = sensor_def.get("state_class")
-        _LOGGER.debug(
-            "Initialized sensor %s for device %s",
-            sensor_def["translation_key"],
-            serial,
-        )
+        self.entity_description = description
+        self._attr_unique_id = f"{serial}_{description.key}"
 
     @property
-    def native_value(self) -> StateType:
+    def native_value(self) -> StateType | datetime:
         """Return the state of the sensor."""
-        value = self.live_data.get(self.sensor_def["key"])
-        _LOGGER.debug(
-            "Sensor %s (%s) reading value: %s",
-            self.sensor_def["translation_key"],
-            self.sensor_def["key"],
-            value,
-        )
+        value = self.live_data.get(self.entity_description.key)
         if value in (None, ""):
             return None
-        # Only convert to float if sensor has a unit (numeric sensor)
-        if self.sensor_def.get("unit"):
-            try:
-                return float(value)
-            except (ValueError, TypeError):
-                _LOGGER.warning(
-                    "Could not convert value %s to float for sensor %s",
-                    value,
-                    self.sensor_def["translation_key"],
-                )
-                return None
-        return value
+        try:
+            return self.entity_description.value_fn(value)
+        except (ValueError, TypeError):
+            _LOGGER.debug(
+                "Could not convert value %r of sensor %s",
+                value,
+                self.entity_description.translation_key,
+            )
+            return None

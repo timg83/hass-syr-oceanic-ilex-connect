@@ -48,13 +48,17 @@ class ILexDataUpdateCoordinator(
             # The credentials were rejected; server errors are not an
             # ILexAuthError and fall through to UpdateFailed below.
             raise ConfigEntryAuthFailed(
-                "Authentication failed. Please re-authenticate."
+                translation_domain=DOMAIN, translation_key="auth_failed"
             ) from err
         except Exception as err:
             # No error log here: the coordinator logs the failure once and
             # again when it recovers.
             _LOGGER.debug("Error communicating with API: %s", err, exc_info=True)
-            raise UpdateFailed(f"Error communicating with API: {err}") from err
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="update_failed",
+                translation_placeholders={"error": repr(err)},
+            ) from err
 
         previous = self.data or {}
         data: dict[str, dict[str, Any]] = {}
@@ -67,7 +71,7 @@ class ILexDataUpdateCoordinator(
                 live = await self.client.get_live_data(serial)
             except ILexAuthError as err:
                 raise ConfigEntryAuthFailed(
-                    "Authentication failed. Please re-authenticate."
+                    translation_domain=DOMAIN, translation_key="auth_failed"
                 ) from err
             except Exception as err:
                 _LOGGER.debug(

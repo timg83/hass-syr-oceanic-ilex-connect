@@ -2,10 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
 import logging
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.components.binary_sensor import BinarySensorEntity
+from homeassistant.components.binary_sensor import (
+    BinarySensorDeviceClass,
+    BinarySensorEntity,
+    BinarySensorEntityDescription,
+)
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -16,41 +23,47 @@ from .entity import ILexEntity
 
 _LOGGER = logging.getLogger(__name__)
 
-
 # Entities only read the coordinator's data, so updates need no limit.
 PARALLEL_UPDATES = 0
 
 
-def _check_bool(value: Any) -> bool:
-    """Check if value is truthy."""
-    return bool(value)
+@dataclass(frozen=True, kw_only=True)
+class ILexBinarySensorEntityDescription(BinarySensorEntityDescription):
+    """Describes a Syr Oceanic binary sensor; key is the field in the live data."""
+
+    is_on_fn: Callable[[Any], bool] = bool
+    # The connection sensor shows the coordinator's online flag and stays
+    # available while the device is offline.
+    connection: bool = False
 
 
-def _check_not_empty(value: str) -> bool:
-    """Check if value is not empty."""
-    return value != ""
-
-
-BINARY_MAP: list[dict[str, Any]] = [
-    # Stays available while the device is offline; its state is the
-    # coordinator's online flag.
-    {"translation_key": "connected", "key": "status", "connection": True},
-    {
-        "translation_key": "regeneration_active",
-        "key": "regeneration",
-        "check": _check_bool,
-    },
-    {
-        "translation_key": "alarm_active",
-        "key": "current_alarm",
-        "check": _check_not_empty,
-    },
-    {
-        "translation_key": "network_connected",
-        "key": "getNET",
-        "check": _check_not_empty,
-    },
-]
+BINARY_SENSORS: tuple[ILexBinarySensorEntityDescription, ...] = (
+    ILexBinarySensorEntityDescription(
+        key="status",
+        translation_key="connected",
+        device_class=BinarySensorDeviceClass.CONNECTIVITY,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        connection=True,
+    ),
+    ILexBinarySensorEntityDescription(
+        key="regeneration",
+        translation_key="regeneration_active",
+        device_class=BinarySensorDeviceClass.RUNNING,
+    ),
+    ILexBinarySensorEntityDescription(
+        key="current_alarm",
+        translation_key="alarm_active",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        is_on_fn=lambda value: value != "",
+    ),
+    ILexBinarySensorEntityDescription(
+        key="getNET",
+        translation_key="network_connected",
+        device_class=BinarySensorDeviceClass.CONNECTIVITY,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        is_on_fn=lambda value: value != "",
+    ),
+)
 
 
 async def async_setup_entry(
@@ -71,9 +84,9 @@ async def async_setup_entry(
         known_serials.update(new_serials)
         _LOGGER.debug("Creating binary sensors for device(s) %s", sorted(new_serials))
         async_add_entities(
-            ILexBinarySensor(coordinator, serial, bin_def)
+            ILexBinarySensor(coordinator, serial, description)
             for serial in new_serials
-            for bin_def in BINARY_MAP
+            for description in BINARY_SENSORS
         )
 
     _add_new_devices()
@@ -83,43 +96,27 @@ async def async_setup_entry(
 class ILexBinarySensor(ILexEntity, BinarySensorEntity):
     """Representation of a Syr Oceanic binary sensor."""
 
+    entity_description: ILexBinarySensorEntityDescription
+
     def __init__(
         self,
         coordinator: ILexDataUpdateCoordinator,
         serial: str,
-        bin_def: dict[str, Any],
+        description: ILexBinarySensorEntityDescription,
     ) -> None:
         """Initialize the binary sensor."""
         super().__init__(coordinator, serial)
-        self.bin_def = bin_def
-        self._attr_translation_key = str(bin_def["translation_key"])
-        self._attr_unique_id = f"{serial}_{bin_def['key']}"
-        self._is_connection = bool(bin_def.get("connection"))
-        self._requires_online = not self._is_connection
-        _LOGGER.debug(
-            "Initialized binary sensor %s for device %s",
-            bin_def["translation_key"],
-            serial,
-        )
+        self.entity_description = description
+        self._attr_unique_id = f"{serial}_{description.key}"
+        self._requires_online = not description.connection
 
     @property
     def is_on(self) -> bool | None:
         """Return true if the binary sensor is on."""
-        if self._is_connection:
+        if self.entity_description.connection:
             return self.device_online
-        value = self.live_data.get(self.bin_def["key"])
+        value = self.live_data.get(self.entity_description.key)
         if value is None:
             # A missing field is unknown, not "on" or "off".
             return None
-        check_func = self.bin_def["check"]
-        if callable(check_func):
-            result = check_func(value)
-            _LOGGER.debug(
-                "Binary sensor %s (%s) value: %s -> %s",
-                self.bin_def["translation_key"],
-                self.bin_def["key"],
-                value,
-                result,
-            )
-            return result
-        return None
+        return self.entity_description.is_on_fn(value)
