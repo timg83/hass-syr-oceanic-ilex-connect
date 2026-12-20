@@ -1,6 +1,7 @@
 # Syr Oceanic i-Lex Connect Integration for Home Assistant
 
-[![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
+[![GitHub Release](https://img.shields.io/github/v/release/timg83/hass-syr-oceanic-ilex-connect)](https://github.com/timg83/hass-syr-oceanic-ilex-connect/releases)
+[![Validate](https://github.com/timg83/hass-syr-oceanic-ilex-connect/actions/workflows/validate.yaml/badge.svg)](https://github.com/timg83/hass-syr-oceanic-ilex-connect/actions/workflows/validate.yaml)
 
 Home Assistant integration for Syr Oceanic water softeners via the i-Lex Connect cloud service.
 
@@ -18,34 +19,58 @@ Home Assistant integration for Syr Oceanic water softeners via the i-Lex Connect
 
 ## Installation
 
-### HACS (Recommended)
+<!-- ha-marketplace:exclude-start -->
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=timg83&repository=hass-syr-oceanic-ilex-connect&category=integration)
 
-1. Open HACS in Home Assistant
-2. Click on "Integrations"
-3. Click the three dots in the top right corner
-4. Select "Custom repositories"
-5. Add this repository URL and select "Integration" as the category
-6. Click "Download" on the Syr Oceanic i-Lex Connect integration
-7. Restart Home Assistant
-8. Go to Settings → Devices & Services → Add Integration
-9. Search for "Syr Oceanic i-Lex Connect"
+The button opens Syr Oceanic i-Lex Connect in the Marketplace of your Home Assistant, and offers to add the repository first.
 
-### Manual Installation
+### Marketplace (Home Assistant 2026.11 and newer)
 
-1. Copy the `syr_oceanic_ilex_connect` folder to your `custom_components` directory
-2. Restart Home Assistant
-3. Go to Settings → Devices & Services → Add Integration
-4. Search for "Syr Oceanic i-Lex Connect"
+This integration is not in the Marketplace catalog yet, so you add it from its link. Click the button, or:
+
+1. Go to **Settings → Marketplace**. The first time, accept the community-content warning.
+2. In the upper-right corner, select **Add from link**.
+3. Under **GitHub link**, enter `timg83/hass-syr-oceanic-ilex-connect` and select **Add**. If you have not connected GitHub yet, the Marketplace asks you to do so first.
+4. Open **Syr Oceanic i-Lex Connect**, select **Install**, check the version, and select **Install** again.
+5. Continue with [Configuration](#configuration). If Home Assistant asks for a restart, restart first.
+
+Already installed it through HACS? You don't need to do anything. Home Assistant moved it to the Marketplace when you updated to 2026.11, and it keeps receiving updates.
+
+<details>
+<summary>HACS (Home Assistant 2026.10 and older)</summary>
+
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=timg83&repository=hass-syr-oceanic-ilex-connect&category=integration)
+
+Click the button, or in HACS open the menu (⋮) → **Custom repositories**, add `https://github.com/timg83/hass-syr-oceanic-ilex-connect` with type **Integration**. Then open **Syr Oceanic i-Lex Connect**, select **Download**, and restart Home Assistant.
+
+</details>
+
+### Manual
+
+1. Download the source code of the [latest release](https://github.com/timg83/hass-syr-oceanic-ilex-connect/releases/latest).
+2. Copy its `custom_components/syr_oceanic_ilex_connect` folder into the `custom_components` folder of your Home Assistant configuration directory, so you get `config/custom_components/syr_oceanic_ilex_connect/`.
+3. Restart Home Assistant.
+
+A manual install doesn't get update notifications.
+<!-- ha-marketplace:exclude-end -->
+
+### Updating
+
+New versions appear under **Settings → Updates**. After updating, restart Home Assistant (the Marketplace raises a repair with a restart button).
+
+### Removing
+
+In the Marketplace, open **Syr Oceanic i-Lex Connect**, then ⋮ → **Uninstall**. While the integration is still set up, select **Delete and uninstall** to remove its entry, devices and entities as well. On HACS (2026.10 and older), first delete the integration under **Settings → Devices & services**, then open it in HACS and select ⋮ → **Remove**.
 
 ## Configuration
 
-1. Go to **Settings** → **Devices & Services**
-2. Click **+ Add Integration**
-3. Search for **Syr Oceanic i-Lex Connect**
-4. Enter your i-Lex Connect credentials:
+[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=syr_oceanic_ilex_connect)
+
+1. Click the button above, or go to **Settings** → **Devices & services**, click **Add integration** and search for **Syr Oceanic i-Lex Connect**.
+2. Enter your i-Lex Connect credentials:
    - **Username**: Your i-Lex Connect account username
    - **Password**: Your i-Lex Connect account password
-5. Click **Submit**
+3. Click **Submit**.
 
 The integration will automatically discover all devices linked to your account.
 
@@ -80,7 +105,7 @@ The integration will automatically discover all devices linked to your account.
 ### Binary Sensors
 
 - **Alarm Active**: Indicates if an alarm is active
-- **Connected**: Device connection status
+- **Connected**: On while the device is online and Home Assistant receives its live data. Stays available when the device is offline, so you can use it in automations.
 - **Network Connected**: Network connectivity status
 - **Regeneration Active**: Indicates if regeneration is in progress
 
@@ -111,17 +136,23 @@ The integration automatically handles session renewal. If authentication fails:
 
 If you can't find the integration after installation:
 
-1. Ensure you've restarted Home Assistant after installation
+1. Restart Home Assistant, and refresh your browser
 2. Check the Home Assistant logs for errors
-3. Verify the integration files are in `custom_components/syr_oceanic_ilex_connect/`
+3. For a manual install, verify the integration files are in `custom_components/syr_oceanic_ilex_connect/`
 
 ### No Devices Found
 
 If no devices appear after configuration:
 
 1. Verify your credentials are correct
-2. Check that your device is online in the i-Lex Connect portal
+2. Check that your device is registered to your account in the i-Lex Connect portal
 3. Check the integration logs for API errors
+
+### Sensors Unavailable
+
+When the device is offline in the i-Lex Connect cloud, or its live data cannot be fetched, its sensors are unavailable instead of showing outdated values, and **Connected** is off. They recover on their own once the device is back online; no reload is needed.
+
+The integration logs one line at info level when a device becomes unavailable (with the reason) and one when it is available again.
 
 ## Support
 

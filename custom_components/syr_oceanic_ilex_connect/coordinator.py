@@ -51,41 +51,60 @@ class ILexDataUpdateCoordinator(
                 raise ConfigEntryAuthFailed(
                     "Authentication failed. Please re-authenticate."
                 ) from err
-            # Otherwise treat as temporary failure
-            _LOGGER.error("Authentication error during update: %s", err)
+            # Otherwise treat as temporary failure. No error log here: the
+            # coordinator logs the failure once and again when it recovers.
             raise UpdateFailed(f"Authentication error: {err}") from err
         except Exception as err:
-            _LOGGER.error("Error communicating with API: %s", err, exc_info=True)
+            _LOGGER.debug("Error communicating with API: %s", err, exc_info=True)
             raise UpdateFailed(f"Error communicating with API: {err}") from err
 
-        data = {}
+        previous = self.data or {}
+        data: dict[str, dict[str, Any]] = {}
         for device in devices["results"]:
             serial = device["serial"]
             _LOGGER.debug("Fetching live data for device %s", serial)
+            reason: str | None = None
+            live: dict[str, Any] | None = None
             try:
                 live = await self.client.get_live_data(serial)
-                data[serial] = {"meta": device, "live": live}
-                _LOGGER.debug(
-                    "Successfully retrieved live data for device %s. Sample data: %s",
-                    serial,
-                    {k: v for k, v in list(live.items())[:3]},  # Log first 3 items
-                )
             except ILexAuthError as err:
                 if "re-authentication failed" in str(err):
                     _LOGGER.error("Re-authentication failed for device %s", serial)
                     raise ConfigEntryAuthFailed(
                         "Authentication failed. Please re-authenticate."
                     ) from err
-                _LOGGER.warning(
-                    "Failed to get live data for device %s: %s", serial, err
-                )
+                reason = f"failed to get live data: {err}"
             except Exception as err:
-                _LOGGER.warning(
-                    "Failed to get live data for device %s: %s",
-                    serial,
-                    err,
-                    exc_info=True,
+                _LOGGER.debug(
+                    "Failed to get live data for device %s", serial, exc_info=True
                 )
+                reason = f"failed to get live data: {err!r}"
+            else:
+                _LOGGER.debug(
+                    "Successfully retrieved live data for device %s. Sample data: %s",
+                    serial,
+                    {k: v for k, v in list(live.items())[:3]},  # Log first 3 items
+                )
+                status = live.get("status", "online")
+                if status != "online":
+                    reason = f"device reports status {status!r}"
+
+            if live is None:
+                # Keep the last known live data so the device and its
+                # entities stay; the offline flag makes its measurements
+                # unavailable instead of showing stale values.
+                live = previous[serial]["live"] if serial in previous else {}
+            data[serial] = {"meta": device, "live": live, "online": reason is None}
+
+            was_online = previous[serial]["online"] if serial in previous else True
+            if was_online and reason is not None:
+                _LOGGER.info("Device %s is unavailable: %s", serial, reason)
+            elif not was_online and reason is None:
+                _LOGGER.info("Device %s is available again", serial)
+
+        for serial in previous.keys() - data.keys():
+            _LOGGER.info("Device %s is no longer reported by the API", serial)
+
         _LOGGER.debug(
             "Data update cycle completed. Retrieved data for %d device(s)", len(data)
         )
