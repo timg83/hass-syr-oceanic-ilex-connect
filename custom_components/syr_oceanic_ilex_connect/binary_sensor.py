@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 import logging
 from typing import TYPE_CHECKING, Any
 
@@ -18,11 +17,6 @@ from .entity import ILexEntity
 _LOGGER = logging.getLogger(__name__)
 
 
-def _check_online(value: str) -> bool:
-    """Check if device is online."""
-    return value == "online"
-
-
 def _check_bool(value: Any) -> bool:
     """Check if value is truthy."""
     return bool(value)
@@ -33,8 +27,10 @@ def _check_not_empty(value: str) -> bool:
     return value != ""
 
 
-BINARY_MAP: list[dict[str, str | Callable[[Any], bool]]] = [
-    {"translation_key": "connected", "key": "status", "check": _check_online},
+BINARY_MAP: list[dict[str, Any]] = [
+    # Reports whether the device is online, so it stays available while the
+    # device is offline; its state comes from the coordinator's online flag.
+    {"translation_key": "connected", "key": "status", "connection": True},
     {
         "translation_key": "regeneration_active",
         "key": "regeneration",
@@ -87,13 +83,15 @@ class ILexBinarySensor(ILexEntity, BinarySensorEntity):
         self,
         coordinator: ILexDataUpdateCoordinator,
         serial: str,
-        bin_def: dict[str, str | Callable[[Any], bool]],
+        bin_def: dict[str, Any],
     ) -> None:
         """Initialize the binary sensor."""
         super().__init__(coordinator, serial)
         self.bin_def = bin_def
         self._attr_translation_key = str(bin_def["translation_key"])
         self._attr_unique_id = f"{serial}_{bin_def['key']}"
+        self._is_connection = bool(bin_def.get("connection"))
+        self._requires_online = not self._is_connection
         _LOGGER.debug(
             "Initialized binary sensor %s for device %s",
             bin_def["translation_key"],
@@ -103,6 +101,8 @@ class ILexBinarySensor(ILexEntity, BinarySensorEntity):
     @property
     def is_on(self) -> bool | None:
         """Return true if the binary sensor is on."""
+        if self._is_connection:
+            return self.device_online
         value = self.live_data.get(self.bin_def["key"])
         check_func = self.bin_def["check"]
         if callable(check_func):

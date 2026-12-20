@@ -16,10 +16,13 @@ class ILexEntity(CoordinatorEntity[ILexDataUpdateCoordinator]):
 
     The entity is only available while the coordinator holds data for its
     device, so a device that drops out of the API response turns its entities
-    unavailable instead of raising a KeyError.
+    unavailable instead of raising a KeyError. Entities that show a
+    measurement are also unavailable while the device is offline, so they do
+    not show stale values as if they were current.
     """
 
     _attr_has_entity_name = True
+    _requires_online = True
 
     def __init__(self, coordinator: ILexDataUpdateCoordinator, serial: str) -> None:
         """Initialize the entity."""
@@ -37,8 +40,17 @@ class ILexEntity(CoordinatorEntity[ILexDataUpdateCoordinator]):
 
     @property
     def available(self) -> bool:
-        """Return True if the coordinator has data for this device."""
-        return super().available and self.serial in self.coordinator.data
+        """Return True if there is (current) data for this device."""
+        device = self.coordinator.data.get(self.serial)
+        if not super().available or device is None:
+            return False
+        return device["online"] or not self._requires_online
+
+    @property
+    def device_online(self) -> bool:
+        """Return True if the device is online and its live data is current."""
+        device = self.coordinator.data.get(self.serial)
+        return bool(device and device["online"])
 
     @property
     def live_data(self) -> dict[str, Any]:
