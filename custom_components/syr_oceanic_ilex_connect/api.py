@@ -33,9 +33,11 @@ class ILexClient:
             f"{BASE_URL}{LOGIN_ENDPOINT}",
             json={"username": self._username, "password": self._password},
         ) as resp:
-            if resp.status != 200:
+            if resp.status in (401, 403):
                 _LOGGER.error("Login failed with status %s", resp.status)
                 raise ILexAuthError("Login failed")
+            # Any other error status is a server problem, not bad credentials.
+            resp.raise_for_status()
             data = await resp.json()
             if "redirect" not in data:
                 _LOGGER.error("Unexpected login response: %s", data)

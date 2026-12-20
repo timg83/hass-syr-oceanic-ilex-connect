@@ -154,6 +154,22 @@ When the device is offline in the i-Lex Connect cloud, or its live data cannot b
 
 The integration logs one line at info level when a device becomes unavailable (with the reason) and one when it is available again.
 
+## Development
+
+The repository has a devcontainer with Python and the Home Assistant test packages. Open it in VS Code with **Dev Containers: Reopen in Container**, then run the tests:
+
+```bash
+pytest
+```
+
+Without VS Code, start the same container yourself:
+
+```bash
+docker run --rm -u vscode -v "$PWD":/workspaces/hass-syr-oceanic-ilex-connect \
+  -w /workspaces/hass-syr-oceanic-ilex-connect mcr.microsoft.com/devcontainers/python:3.14 \
+  bash -c "pip install -q -r requirements_test.txt && python -m pytest"
+```
+
 ## Support
 
 For issues, feature requests, or questions:

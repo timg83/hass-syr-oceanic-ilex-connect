@@ -45,16 +45,14 @@ class ILexDataUpdateCoordinator(
                 "Retrieved %d device(s) from API", len(devices.get("results", []))
             )
         except ILexAuthError as err:
-            # If re-authentication failed, trigger reauth flow
-            if "re-authentication failed" in str(err):
-                _LOGGER.error("Re-authentication failed, triggering reauth flow")
-                raise ConfigEntryAuthFailed(
-                    "Authentication failed. Please re-authenticate."
-                ) from err
-            # Otherwise treat as temporary failure. No error log here: the
-            # coordinator logs the failure once and again when it recovers.
-            raise UpdateFailed(f"Authentication error: {err}") from err
+            # The credentials were rejected; server errors are not an
+            # ILexAuthError and fall through to UpdateFailed below.
+            raise ConfigEntryAuthFailed(
+                "Authentication failed. Please re-authenticate."
+            ) from err
         except Exception as err:
+            # No error log here: the coordinator logs the failure once and
+            # again when it recovers.
             _LOGGER.debug("Error communicating with API: %s", err, exc_info=True)
             raise UpdateFailed(f"Error communicating with API: {err}") from err
 
@@ -68,12 +66,9 @@ class ILexDataUpdateCoordinator(
             try:
                 live = await self.client.get_live_data(serial)
             except ILexAuthError as err:
-                if "re-authentication failed" in str(err):
-                    _LOGGER.error("Re-authentication failed for device %s", serial)
-                    raise ConfigEntryAuthFailed(
-                        "Authentication failed. Please re-authenticate."
-                    ) from err
-                reason = f"failed to get live data: {err}"
+                raise ConfigEntryAuthFailed(
+                    "Authentication failed. Please re-authenticate."
+                ) from err
             except Exception as err:
                 _LOGGER.debug(
                     "Failed to get live data for device %s", serial, exc_info=True
