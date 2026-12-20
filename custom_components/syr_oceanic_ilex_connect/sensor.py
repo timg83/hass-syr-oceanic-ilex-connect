@@ -16,16 +16,15 @@ from homeassistant.const import (
     UnitOfVolume,
     UnitOfVolumeFlowRate,
 )
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 if TYPE_CHECKING:
     from . import ILexConfigEntry
-from .const import DOMAIN, FRENCH_DEGREE_HARDNESS
+from .const import FRENCH_DEGREE_HARDNESS
 from .coordinator import ILexDataUpdateCoordinator
+from .entity import ILexEntity
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -131,18 +130,27 @@ async def async_setup_entry(
 ) -> None:
     """Set up Syr Oceanic sensors based on a config entry."""
     coordinator: ILexDataUpdateCoordinator = entry.runtime_data
-    entities: list[ILexSensor] = []
-    _LOGGER.debug("Setting up sensors for %d device(s)", len(coordinator.data))
-    for serial in coordinator.data:
-        _LOGGER.debug("Creating sensors for device %s", serial)
-        entities.extend(
-            ILexSensor(coordinator, serial, sensor_def) for sensor_def in SENSOR_MAP
+    known_serials: set[str] = set()
+
+    @callback
+    def _add_new_devices() -> None:
+        """Add sensors for devices that are not known yet."""
+        new_serials = set(coordinator.data) - known_serials
+        if not new_serials:
+            return
+        known_serials.update(new_serials)
+        _LOGGER.debug("Creating sensors for device(s) %s", sorted(new_serials))
+        async_add_entities(
+            ILexSensor(coordinator, serial, sensor_def)
+            for serial in new_serials
+            for sensor_def in SENSOR_MAP
         )
-    _LOGGER.debug("Adding %d sensor entities", len(entities))
-    async_add_entities(entities)
+
+    _add_new_devices()
+    entry.async_on_unload(coordinator.async_add_listener(_add_new_devices))
 
 
-class ILexSensor(CoordinatorEntity, SensorEntity):
+class ILexSensor(ILexEntity, SensorEntity):
     """Representation of a Syr Oceanic sensor."""
 
     def __init__(
@@ -152,10 +160,8 @@ class ILexSensor(CoordinatorEntity, SensorEntity):
         sensor_def: dict[str, str],
     ) -> None:
         """Initialize the sensor."""
-        super().__init__(coordinator)
-        self.serial = serial
+        super().__init__(coordinator, serial)
         self.sensor_def = sensor_def
-        self._attr_has_entity_name = True
         self._attr_translation_key = sensor_def["translation_key"]
         self._attr_unique_id = f"{serial}_{sensor_def['key']}"
         self._attr_native_unit_of_measurement = sensor_def.get("unit")
@@ -170,7 +176,7 @@ class ILexSensor(CoordinatorEntity, SensorEntity):
     @property
     def native_value(self) -> StateType:
         """Return the state of the sensor."""
-        value = self.coordinator.data[self.serial]["live"].get(self.sensor_def["key"])
+        value = self.live_data.get(self.sensor_def["key"])
         _LOGGER.debug(
             "Sensor %s (%s) reading value: %s",
             self.sensor_def["translation_key"],
@@ -191,16 +197,3 @@ class ILexSensor(CoordinatorEntity, SensorEntity):
                 )
                 return None
         return value
-
-    @property
-    def device_info(self) -> DeviceInfo:
-        """Return device information about this sensor."""
-        meta = self.coordinator.data[self.serial]["meta"]
-        live = self.coordinator.data[self.serial]["live"]
-        return DeviceInfo(
-            identifiers={(DOMAIN, meta["serial"])},
-            name=f"Syr Oceanic {meta['dtype']}",
-            manufacturer="Syr / Oceanic",
-            model=meta["dtype"],
-            sw_version=live.get("firmware_version"),
-        )

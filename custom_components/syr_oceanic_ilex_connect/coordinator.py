@@ -58,18 +58,13 @@ class ILexDataUpdateCoordinator(
             _LOGGER.error("Error communicating with API: %s", err, exc_info=True)
             raise UpdateFailed(f"Error communicating with API: {err}") from err
 
-        data = {}
+        previous = self.data or {}
+        data: dict[str, dict[str, Any]] = {}
         for device in devices["results"]:
             serial = device["serial"]
             _LOGGER.debug("Fetching live data for device %s", serial)
             try:
                 live = await self.client.get_live_data(serial)
-                data[serial] = {"meta": device, "live": live}
-                _LOGGER.debug(
-                    "Successfully retrieved live data for device %s. Sample data: %s",
-                    serial,
-                    {k: v for k, v in list(live.items())[:3]},  # Log first 3 items
-                )
             except ILexAuthError as err:
                 if "re-authentication failed" in str(err):
                     _LOGGER.error("Re-authentication failed for device %s", serial)
@@ -86,6 +81,21 @@ class ILexDataUpdateCoordinator(
                     err,
                     exc_info=True,
                 )
+            else:
+                data[serial] = {"meta": device, "live": live}
+                _LOGGER.debug(
+                    "Successfully retrieved live data for device %s. Sample data: %s",
+                    serial,
+                    {k: v for k, v in list(live.items())[:3]},  # Log first 3 items
+                )
+                continue
+
+            # Keep the last known live data so one failed poll does not make
+            # the device and its entities disappear.
+            if serial in previous:
+                _LOGGER.debug("Keeping last known live data for device %s", serial)
+                data[serial] = {"meta": device, "live": previous[serial]["live"]}
+
         _LOGGER.debug(
             "Data update cycle completed. Retrieved data for %d device(s)", len(data)
         )

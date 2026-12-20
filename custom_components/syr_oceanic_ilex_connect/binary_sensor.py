@@ -7,15 +7,13 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.binary_sensor import BinarySensorEntity
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 if TYPE_CHECKING:
     from . import ILexConfigEntry
-from .const import DOMAIN
 from .coordinator import ILexDataUpdateCoordinator
+from .entity import ILexEntity
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -62,17 +60,27 @@ async def async_setup_entry(
 ) -> None:
     """Set up Syr Oceanic binary sensors based on a config entry."""
     coordinator: ILexDataUpdateCoordinator = entry.runtime_data
-    _LOGGER.debug("Setting up binary sensors for %d device(s)", len(coordinator.data))
-    entities = [
-        ILexBinarySensor(coordinator, serial, bin_def)
-        for serial in coordinator.data
-        for bin_def in BINARY_MAP
-    ]
-    _LOGGER.debug("Adding %d binary sensor entities", len(entities))
-    async_add_entities(entities)
+    known_serials: set[str] = set()
+
+    @callback
+    def _add_new_devices() -> None:
+        """Add binary sensors for devices that are not known yet."""
+        new_serials = set(coordinator.data) - known_serials
+        if not new_serials:
+            return
+        known_serials.update(new_serials)
+        _LOGGER.debug("Creating binary sensors for device(s) %s", sorted(new_serials))
+        async_add_entities(
+            ILexBinarySensor(coordinator, serial, bin_def)
+            for serial in new_serials
+            for bin_def in BINARY_MAP
+        )
+
+    _add_new_devices()
+    entry.async_on_unload(coordinator.async_add_listener(_add_new_devices))
 
 
-class ILexBinarySensor(CoordinatorEntity, BinarySensorEntity):
+class ILexBinarySensor(ILexEntity, BinarySensorEntity):
     """Representation of a Syr Oceanic binary sensor."""
 
     def __init__(
@@ -82,10 +90,8 @@ class ILexBinarySensor(CoordinatorEntity, BinarySensorEntity):
         bin_def: dict[str, str | Callable[[Any], bool]],
     ) -> None:
         """Initialize the binary sensor."""
-        super().__init__(coordinator)
-        self.serial = serial
+        super().__init__(coordinator, serial)
         self.bin_def = bin_def
-        self._attr_has_entity_name = True
         self._attr_translation_key = str(bin_def["translation_key"])
         self._attr_unique_id = f"{serial}_{bin_def['key']}"
         _LOGGER.debug(
@@ -97,7 +103,7 @@ class ILexBinarySensor(CoordinatorEntity, BinarySensorEntity):
     @property
     def is_on(self) -> bool | None:
         """Return true if the binary sensor is on."""
-        value = self.coordinator.data[self.serial]["live"].get(self.bin_def["key"])
+        value = self.live_data.get(self.bin_def["key"])
         check_func = self.bin_def["check"]
         if callable(check_func):
             result = check_func(value)
@@ -110,16 +116,3 @@ class ILexBinarySensor(CoordinatorEntity, BinarySensorEntity):
             )
             return result
         return None
-
-    @property
-    def device_info(self) -> DeviceInfo:
-        """Return device information about this sensor."""
-        meta = self.coordinator.data[self.serial]["meta"]
-        live = self.coordinator.data[self.serial]["live"]
-        return DeviceInfo(
-            identifiers={(DOMAIN, meta["serial"])},
-            name=f"Syr Oceanic {meta['dtype']}",
-            manufacturer="Syr / Oceanic",
-            model=meta["dtype"],
-            sw_version=live.get("firmware_version"),
-        )

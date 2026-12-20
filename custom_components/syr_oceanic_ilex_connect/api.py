@@ -50,7 +50,9 @@ class ILexClient:
         for attempt in range(2):
             async with self._session.get(
                 f"{BASE_URL}{DEVICES_ENDPOINT}",
-                params={"filterconnect": "online", "filterproducent": "oceanic"},
+                # No "filterconnect" filter: an offline device must stay in the
+                # result, otherwise its entities disappear until a reload.
+                params={"filterproducent": "oceanic"},
             ) as resp:
                 if resp.status == 401:
                     _LOGGER.warning("Received 401, session expired (attempt %d/2)", attempt + 1)
