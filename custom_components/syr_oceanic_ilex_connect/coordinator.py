@@ -51,8 +51,8 @@ class ILexDataUpdateCoordinator(
                 raise ConfigEntryAuthFailed(
                     "Authentication failed. Please re-authenticate."
                 ) from err
-            # Otherwise treat as temporary failure. The coordinator logs the
-            # failure once and once more when it recovers.
+            # Otherwise treat as temporary failure. No error log here: the
+            # coordinator logs the failure once and again when it recovers.
             raise UpdateFailed(f"Authentication error: {err}") from err
         except Exception as err:
             _LOGGER.debug("Error communicating with API: %s", err, exc_info=True)

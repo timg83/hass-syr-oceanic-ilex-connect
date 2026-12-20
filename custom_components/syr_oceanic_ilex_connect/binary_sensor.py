@@ -28,8 +28,8 @@ def _check_not_empty(value: str) -> bool:
 
 
 BINARY_MAP: list[dict[str, Any]] = [
-    # Reports whether the device is online, so it stays available while the
-    # device is offline; its state comes from the coordinator's online flag.
+    # Stays available while the device is offline; its state is the
+    # coordinator's online flag.
     {"translation_key": "connected", "key": "status", "connection": True},
     {
         "translation_key": "regeneration_active",
