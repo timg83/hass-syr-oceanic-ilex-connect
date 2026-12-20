@@ -15,7 +15,9 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import (
+    PERCENTAGE,
     EntityCategory,
+    UnitOfMass,
     UnitOfPressure,
     UnitOfTime,
     UnitOfVolume,
@@ -103,6 +105,26 @@ SENSORS: tuple[ILexSensorEntityDescription, ...] = (
         native_unit_of_measurement=UnitOfVolume.LITERS,
         device_class=SensorDeviceClass.VOLUME_STORAGE,
         state_class=SensorStateClass.MEASUREMENT,
+    ),
+    # The keys ending in 1 belong to the first (on a single unit: only) bottle.
+    ILexSensorEntityDescription(
+        key="getCS1",
+        translation_key="remaining_capacity_percentage",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    ILexSensorEntityDescription(
+        key="getSV1",
+        translation_key="salt_stock",
+        native_unit_of_measurement=UnitOfMass.KILOGRAMS,
+        device_class=SensorDeviceClass.WEIGHT,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    ILexSensorEntityDescription(
+        key="getSS1",
+        translation_key="salt_supply",
+        native_unit_of_measurement=UnitOfTime.WEEKS,
+        device_class=SensorDeviceClass.DURATION,
     ),
     # Running periods count up and reset; closed periods are a fixed figure
     # that changes once per period, so they get no state class.
