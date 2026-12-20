@@ -1,11 +1,25 @@
 """Tests for the sensor and binary sensor entities."""
 
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from homeassistant.components.sensor import ATTR_STATE_CLASS, SensorStateClass
-from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNKNOWN
+from homeassistant.components.binary_sensor import BinarySensorDeviceClass
+from homeassistant.components.sensor import (
+    ATTR_STATE_CLASS,
+    SensorDeviceClass,
+    SensorStateClass,
+)
+from homeassistant.const import (
+    ATTR_DEVICE_CLASS,
+    STATE_OFF,
+    STATE_ON,
+    STATE_UNKNOWN,
+    EntityCategory,
+)
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import (
     AiohttpClientMocker,
@@ -35,7 +49,6 @@ async def _setup(
         ("sensor.syr_oceanic_l20_remaining_capacity", "1500.0"),
         ("sensor.syr_oceanic_l20_water_used_today", "0.12"),
         ("sensor.syr_oceanic_l20_total_usage", "123.4"),
-        ("sensor.syr_oceanic_l20_last_regeneration", "2026-12-19 02:00"),
         ("sensor.syr_oceanic_l20_normal_regenerations", "42"),
         ("sensor.syr_oceanic_l20_inbound_water_hardness", "30.0"),
     ],
@@ -127,3 +140,71 @@ async def test_binary_sensor_missing_field(
     await _setup(hass, aioclient_mock, mock_config_entry, live=live)
     for key in ("alarm_active", "network_connected", "regeneration_active"):
         assert hass.states.get(f"binary_sensor.{PREFIX}_{key}").state == STATE_UNKNOWN
+
+
+async def test_last_regeneration_timestamp(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test the last regeneration is a timestamp in Home Assistant's time zone."""
+    await _setup(hass, aioclient_mock, mock_config_entry)
+    expected = datetime(2026, 12, 13, 3, 54, 45, tzinfo=dt_util.get_default_time_zone())
+    state = hass.states.get(f"sensor.{PREFIX}_last_regeneration")
+    assert state.state == expected.astimezone(UTC).isoformat()
+    assert state.attributes[ATTR_DEVICE_CLASS] == SensorDeviceClass.TIMESTAMP
+
+
+async def test_last_regeneration_unknown_format(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test a last regeneration in another format shows as unknown."""
+    await _setup(
+        hass, aioclient_mock, mock_config_entry, live={**LIVE_DATA, "getLAR": "never"}
+    )
+    assert hass.states.get(f"sensor.{PREFIX}_last_regeneration").state == STATE_UNKNOWN
+
+
+@pytest.mark.parametrize(
+    ("entity_id", "device_class", "entity_category"),
+    [
+        ("sensor.syr_oceanic_l20_remaining_capacity", SensorDeviceClass.VOLUME_STORAGE, None),
+        ("sensor.syr_oceanic_l20_days_remaining", SensorDeviceClass.DURATION, None),
+        ("sensor.syr_oceanic_l20_normal_regenerations", None, EntityCategory.DIAGNOSTIC),
+        ("sensor.syr_oceanic_l20_service_regenerations", None, EntityCategory.DIAGNOSTIC),
+        ("sensor.syr_oceanic_l20_incomplete_regenerations", None, EntityCategory.DIAGNOSTIC),
+        ("binary_sensor.syr_oceanic_l20_connected", BinarySensorDeviceClass.CONNECTIVITY, EntityCategory.DIAGNOSTIC),
+        ("binary_sensor.syr_oceanic_l20_network_connected", BinarySensorDeviceClass.CONNECTIVITY, EntityCategory.DIAGNOSTIC),
+        ("binary_sensor.syr_oceanic_l20_alarm_active", BinarySensorDeviceClass.PROBLEM, None),
+        ("binary_sensor.syr_oceanic_l20_regeneration_active", BinarySensorDeviceClass.RUNNING, None),
+    ],
+)
+async def test_device_classes_and_categories(
+    hass: HomeAssistant,
+    entity_registry: er.EntityRegistry,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+    entity_id: str,
+    device_class: str | None,
+    entity_category: EntityCategory | None,
+) -> None:
+    """Test the device class and entity category of the entities."""
+    await _setup(hass, aioclient_mock, mock_config_entry)
+    entry = entity_registry.async_get(entity_id)
+    assert entry is not None
+    assert entry.original_device_class == device_class
+    assert entry.entity_category == entity_category
+
+
+async def test_regeneration_counters_are_numbers(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test the regeneration counters are whole numbers with statistics."""
+    await _setup(hass, aioclient_mock, mock_config_entry)
+    state = hass.states.get(f"sensor.{PREFIX}_incomplete_regenerations")
+    assert state.state == "0"
+    assert state.attributes[ATTR_STATE_CLASS] == SensorStateClass.TOTAL_INCREASING

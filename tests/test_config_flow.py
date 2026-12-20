@@ -162,3 +162,70 @@ async def test_reauth_flow_errors(
     )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": error}
+
+
+async def test_reconfigure_flow(
+    hass: HomeAssistant, api: AiohttpClientMocker, mock_config_entry: MockConfigEntry
+) -> None:
+    """Test changing the credentials of the same account."""
+    mock_config_entry.add_to_hass(hass)
+    result = await mock_config_entry.start_reconfigure_flow(hass)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reconfigure"
+
+    new_input = {CONF_USERNAME: "user@example.com", CONF_PASSWORD: "new-secret"}
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], new_input
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert mock_config_entry.data == new_input
+
+
+async def test_reconfigure_flow_wrong_account(
+    hass: HomeAssistant, api: AiohttpClientMocker, mock_config_entry: MockConfigEntry
+) -> None:
+    """Test reconfiguring cannot switch to another account."""
+    mock_config_entry.add_to_hass(hass)
+    result = await mock_config_entry.start_reconfigure_flow(hass)
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_USERNAME: "other@example.com", CONF_PASSWORD: "x"}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "wrong_account"
+    assert mock_config_entry.data == USER_INPUT
+
+
+@pytest.mark.parametrize(
+    ("login_kwargs", "error"),
+    [
+        ({"status": 403}, "invalid_auth"),
+        ({"status": 500}, "cannot_connect"),
+        ({"exc": ValueError()}, "unknown"),
+    ],
+)
+async def test_reconfigure_flow_errors(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+    login_kwargs: dict,
+    error: str,
+) -> None:
+    """Test errors while reconfiguring, and recovering from them."""
+    mock_config_entry.add_to_hass(hass)
+    result = await mock_config_entry.start_reconfigure_flow(hass)
+
+    aioclient_mock.post(LOGIN_URL, **login_kwargs)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], USER_INPUT
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": error}
+
+    mock_api(aioclient_mock)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], USER_INPUT
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
