@@ -1,0 +1,164 @@
+"""Tests for the config flow."""
+
+from unittest.mock import AsyncMock, patch
+
+import aiohttp
+import pytest
+from homeassistant.config_entries import SOURCE_USER
+from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import (
+    AiohttpClientMocker,
+)
+
+from custom_components.syr_oceanic_ilex_connect.const import DOMAIN
+
+from .conftest import LOGIN_URL, USER_INPUT, mock_api
+
+pytestmark = pytest.mark.usefixtures("mock_setup_entry")
+
+
+async def test_user_flow(hass: HomeAssistant, api: AiohttpClientMocker) -> None:
+    """Test a successful setup through the user step."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {}
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], USER_INPUT
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "Syr Oceanic i-Lex Connect"
+    assert result["data"] == USER_INPUT
+    assert result["result"].unique_id == "user@example.com"
+
+
+@pytest.mark.parametrize(
+    ("login_kwargs", "error"),
+    [
+        ({"status": 403, "json": "invalid_login_passowrd_info_text"}, "invalid_auth"),
+        ({"status": 401}, "invalid_auth"),
+        ({"status": 200, "json": {"error": "nope"}}, "invalid_auth"),
+        ({"status": 500}, "cannot_connect"),
+        ({"exc": aiohttp.ClientConnectionError()}, "cannot_connect"),
+        ({"exc": TimeoutError()}, "cannot_connect"),
+    ],
+)
+async def test_user_flow_errors(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    login_kwargs: dict,
+    error: str,
+) -> None:
+    """Test errors in the user step, and recovering from them."""
+    aioclient_mock.post(LOGIN_URL, **login_kwargs)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}, data=USER_INPUT
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": error}
+
+    mock_api(aioclient_mock)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], USER_INPUT
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_user_flow_unknown_error(hass: HomeAssistant) -> None:
+    """Test an unexpected exception shows the unknown error."""
+    with patch(
+        "custom_components.syr_oceanic_ilex_connect.config_flow.ILexClient.login",
+        AsyncMock(side_effect=ValueError),
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": SOURCE_USER}, data=USER_INPUT
+        )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "unknown"}
+
+
+async def test_user_flow_already_configured(
+    hass: HomeAssistant, api: AiohttpClientMocker, mock_config_entry: MockConfigEntry
+) -> None:
+    """Test the same account cannot be added twice."""
+    mock_config_entry.add_to_hass(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": SOURCE_USER},
+        data={**USER_INPUT, CONF_USERNAME: "user@example.COM"},
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+
+
+async def test_reauth_flow(
+    hass: HomeAssistant, api: AiohttpClientMocker, mock_config_entry: MockConfigEntry
+) -> None:
+    """Test entering a new password through reauthentication."""
+    mock_config_entry.add_to_hass(hass)
+    result = await mock_config_entry.start_reauth_flow(hass)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reauth_confirm"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_PASSWORD: "new-secret"}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert mock_config_entry.data == {**USER_INPUT, CONF_PASSWORD: "new-secret"}
+
+
+async def test_reauth_flow_invalid_auth(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test a rejected password in reauthentication, and recovering from it."""
+    mock_config_entry.add_to_hass(hass)
+    result = await mock_config_entry.start_reauth_flow(hass)
+
+    mock_api(aioclient_mock, login_status=403)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_PASSWORD: "wrong"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_auth"}
+
+    mock_api(aioclient_mock)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_PASSWORD: "new-secret"}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+
+
+@pytest.mark.parametrize(
+    ("login_kwargs", "error"),
+    [
+        ({"status": 500}, "cannot_connect"),
+        ({"exc": aiohttp.ClientConnectionError()}, "cannot_connect"),
+        ({"exc": ValueError()}, "unknown"),
+    ],
+)
+async def test_reauth_flow_errors(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+    login_kwargs: dict,
+    error: str,
+) -> None:
+    """Test connection and unexpected errors in reauthentication."""
+    mock_config_entry.add_to_hass(hass)
+    result = await mock_config_entry.start_reauth_flow(hass)
+
+    aioclient_mock.post(LOGIN_URL, **login_kwargs)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_PASSWORD: "new-secret"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": error}
