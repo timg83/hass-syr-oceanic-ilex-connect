@@ -70,6 +70,15 @@
       "remaining_capacity": {
         "name": "Remaining capacity"
       },
+      "remaining_capacity_percentage": {
+        "name": "Remaining capacity percentage"
+      },
+      "salt_stock": {
+        "name": "Salt stock"
+      },
+      "salt_supply": {
+        "name": "Salt supply"
+      },
       "water_pressure": {
         "name": "Water pressure"
       },

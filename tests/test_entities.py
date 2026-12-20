@@ -47,6 +47,9 @@ async def _setup(
     [
         ("sensor.syr_oceanic_l20_water_pressure", "4.2"),
         ("sensor.syr_oceanic_l20_remaining_capacity", "1500.0"),
+        ("sensor.syr_oceanic_l20_remaining_capacity_percentage", "74.0"),
+        ("sensor.syr_oceanic_l20_salt_stock", "18.0"),
+        ("sensor.syr_oceanic_l20_salt_supply", "20.0"),
         ("sensor.syr_oceanic_l20_water_used_today", "0.12"),
         ("sensor.syr_oceanic_l20_total_usage", "123.4"),
         ("sensor.syr_oceanic_l20_normal_regenerations", "42"),
@@ -172,6 +175,8 @@ async def test_last_regeneration_unknown_format(
     [
         ("sensor.syr_oceanic_l20_remaining_capacity", SensorDeviceClass.VOLUME_STORAGE, None),
         ("sensor.syr_oceanic_l20_days_remaining", SensorDeviceClass.DURATION, None),
+        ("sensor.syr_oceanic_l20_salt_stock", SensorDeviceClass.WEIGHT, None),
+        ("sensor.syr_oceanic_l20_salt_supply", SensorDeviceClass.DURATION, None),
         ("sensor.syr_oceanic_l20_normal_regenerations", None, EntityCategory.DIAGNOSTIC),
         ("sensor.syr_oceanic_l20_service_regenerations", None, EntityCategory.DIAGNOSTIC),
         ("sensor.syr_oceanic_l20_incomplete_regenerations", None, EntityCategory.DIAGNOSTIC),

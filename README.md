@@ -112,7 +112,10 @@ When the session with i-Lex Connect expires, the integration logs in again on it
 #### System Status
 - **Water Pressure**: Current water pressure (bar)
 - **Remaining Capacity**: Remaining softening capacity (L)
+- **Remaining Capacity Percentage**: Remaining softening capacity (%)
 - **Days Remaining**: Days until regeneration needed
+- **Salt Stock**: Salt left in the brine tank (kg)
+- **Salt Supply**: How long the salt stock is expected to last (weeks)
 - **Inbound Water Hardness**: Input water hardness (°fH)
 - **Outbound Water Hardness**: Output water hardness (°fH)
 
