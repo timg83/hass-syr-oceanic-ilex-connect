@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+import aiohttp
 import voluptuous as vol
 
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
@@ -36,7 +37,7 @@ async def validate_input(hass: HomeAssistant, data: dict[str, Any]) -> dict[str,
         await client.login()
     except ILexAuthError as err:
         raise InvalidAuth from err
-    except Exception as err:
+    except (aiohttp.ClientError, TimeoutError) as err:
         raise CannotConnect from err
 
     return {"title": "Syr Oceanic i-Lex Connect"}

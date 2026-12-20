@@ -104,6 +104,9 @@ class ILexBinarySensor(ILexEntity, BinarySensorEntity):
         if self._is_connection:
             return self.device_online
         value = self.live_data.get(self.bin_def["key"])
+        if value is None:
+            # A missing field is unknown, not "on" or "off".
+            return None
         check_func = self.bin_def["check"]
         if callable(check_func):
             result = check_func(value)

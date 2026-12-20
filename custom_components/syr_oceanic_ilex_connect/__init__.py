@@ -4,12 +4,17 @@ from __future__ import annotations
 
 import logging
 
+import aiohttp
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.device_registry import DeviceEntry
 
-from .api import ILexClient
+from .api import ILexAuthError, ILexClient
+from .const import DOMAIN
 from .coordinator import ILexDataUpdateCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -29,10 +34,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ILexConfigEntry) -> bool
         password=entry.data["password"],
     )
 
-    # Perform initial authentication
     _LOGGER.debug("Performing initial authentication")
-    await api.login()
-    _LOGGER.debug("Authentication successful")
+    try:
+        await api.login()
+    except ILexAuthError as err:
+        raise ConfigEntryAuthFailed(
+            "Authentication failed. Please re-authenticate."
+        ) from err
+    except (aiohttp.ClientError, TimeoutError) as err:
+        raise ConfigEntryNotReady(
+            f"Could not connect to i-Lex Connect: {err}"
+        ) from err
 
     coordinator = ILexDataUpdateCoordinator(hass, api, entry)
     _LOGGER.debug("Starting first coordinator refresh")
@@ -50,3 +62,13 @@ async def async_unload_entry(hass: HomeAssistant, entry: ILexConfigEntry) -> boo
     """Unload a config entry."""
     _LOGGER.debug("Unloading Syr Oceanic i-Lex Connect integration")
     return await hass.config_entries.async_unload_platforms(entry, _PLATFORMS)
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: ILexConfigEntry, device_entry: DeviceEntry
+) -> bool:
+    """Allow removing a device that the API no longer reports."""
+    return not any(
+        identifier[0] == DOMAIN and identifier[1] in entry.runtime_data.data
+        for identifier in device_entry.identifiers
+    )
