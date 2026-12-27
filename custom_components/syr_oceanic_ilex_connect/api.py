@@ -1,11 +1,12 @@
 """API client for Syr Oceanic i-Lex Connect."""
 
+import asyncio
 import logging
 from typing import Any
 
 import aiohttp
 
-from .const import BASE_URL, DEVICES_ENDPOINT, LOGIN_ENDPOINT
+from .const import BASE_URL, DEVICES_ENDPOINT, LOGIN_ENDPOINT, RETRY_DELAYS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -26,76 +27,70 @@ class ILexClient:
         self._password = password
         self._authenticated = False
 
+    async def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        auth_statuses: tuple[int, ...] = (401,),
+        **kwargs: Any,
+    ) -> Any | None:
+        """Send a request and return its JSON, or None if it is unauthorized.
+
+        A dropped connection is retried. Timeouts are not: they already took
+        long, and the next poll tries again.
+        """
+        for delay in (*RETRY_DELAYS, None):
+            try:
+                async with self._session.request(
+                    method, f"{BASE_URL}{path}", **kwargs
+                ) as resp:
+                    if resp.status in auth_statuses:
+                        return None
+                    resp.raise_for_status()
+                    return await resp.json()
+            except (aiohttp.ClientConnectionError, aiohttp.ClientPayloadError) as err:
+                if delay is None or isinstance(err, TimeoutError):
+                    raise
+                _LOGGER.debug("Connection dropped, retrying in %s s: %r", delay, err)
+            await asyncio.sleep(delay)
+        raise AssertionError("unreachable")
+
+    async def _get(self, path: str, **kwargs: Any) -> dict[str, Any]:
+        """Get data, logging in again once if the session expired."""
+        data = await self._request("GET", path, **kwargs)
+        if data is None:
+            _LOGGER.debug("Received 401 for %s, logging in again", path)
+            await self.login()
+            data = await self._request("GET", path, **kwargs)
+        if data is None:
+            raise ILexAuthError("Session expired and re-authentication failed")
+        return data
+
     async def login(self) -> None:
         """Authenticate with the API."""
         _LOGGER.debug("Attempting to authenticate with i-Lex Connect API")
-        async with self._session.post(
-            f"{BASE_URL}{LOGIN_ENDPOINT}",
+        data = await self._request(
+            "POST",
+            LOGIN_ENDPOINT,
+            auth_statuses=(401, 403),
             json={"username": self._username, "password": self._password},
-        ) as resp:
-            if resp.status in (401, 403):
-                _LOGGER.error("Login failed with status %s", resp.status)
-                raise ILexAuthError("Login failed")
-            # Any other error status is a server problem, not bad credentials.
-            resp.raise_for_status()
-            data = await resp.json()
-            if "redirect" not in data:
-                _LOGGER.error("Unexpected login response: %s", data)
-                raise ILexAuthError("Unexpected login response")
+        )
+        if data is None:
+            _LOGGER.error("Login failed: credentials rejected")
+            raise ILexAuthError("Login failed")
+        if "redirect" not in data:
+            _LOGGER.error("Unexpected login response: %s", data)
+            raise ILexAuthError("Unexpected login response")
         self._authenticated = True
         _LOGGER.debug("Authentication successful")
 
     async def get_devices(self) -> dict[str, Any]:
         """Get list of devices from the API."""
-        _LOGGER.debug("Fetching devices from API")
-        # Retry once with re-authentication if session expired
-        for attempt in range(2):
-            async with self._session.get(
-                f"{BASE_URL}{DEVICES_ENDPOINT}",
-                # No "filterconnect" filter: an offline device must stay in the
-                # result, otherwise its entities disappear until a reload.
-                params={"filterproducent": "oceanic"},
-            ) as resp:
-                if resp.status == 401:
-                    _LOGGER.warning("Received 401, session expired (attempt %d/2)", attempt + 1)
-                    if attempt == 0:
-                        # First attempt failed, try to re-authenticate
-                        await self.login()
-                        continue
-                    # Second attempt also failed, credentials are likely invalid
-                    _LOGGER.error("Re-authentication failed after 401")
-                    raise ILexAuthError("Session expired and re-authentication failed")
-                resp.raise_for_status()
-                devices = await resp.json()
-                _LOGGER.debug("Successfully fetched %d devices", len(devices.get("results", [])))
-                return devices
-        raise ILexAuthError("Failed to get devices after retry")
+        # No "filterconnect" filter: an offline device must stay in the
+        # result, otherwise its entities disappear until a reload.
+        return await self._get(DEVICES_ENDPOINT, params={"filterproducent": "oceanic"})
 
     async def get_live_data(self, serial: str) -> dict[str, Any]:
         """Get live data for a specific device."""
-        _LOGGER.debug("Fetching live data for device %s", serial)
-        # Retry once with re-authentication if session expired
-        for attempt in range(2):
-            async with self._session.get(
-                f"{BASE_URL}/api/devices/{serial}/live"
-            ) as resp:
-                if resp.status == 401:
-                    _LOGGER.warning(
-                        "Received 401 for device %s (attempt %d/2)", serial, attempt + 1
-                    )
-                    if attempt == 0:
-                        # First attempt failed, try to re-authenticate
-                        await self.login()
-                        continue
-                    # Second attempt also failed, credentials are likely invalid
-                    _LOGGER.error("Re-authentication failed for device %s", serial)
-                    raise ILexAuthError("Session expired and re-authentication failed")
-                resp.raise_for_status()
-                live_data = await resp.json()
-                _LOGGER.debug(
-                    "Successfully fetched live data for device %s (%d fields)",
-                    serial,
-                    len(live_data),
-                )
-                return live_data
-        raise ILexAuthError("Failed to get live data after retry")
+        return await self._get(f"/api/devices/{serial}/live")
