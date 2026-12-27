@@ -128,7 +128,7 @@ When the session with i-Lex Connect expires, the integration logs in again on it
 ### Binary Sensors
 
 - **Alarm Active**: Indicates if an alarm is active
-- **Connected**: On while the device is online and Home Assistant receives its live data. Stays available when the device is offline, so you can use it in automations. *(diagnostic)*
+- **Connected**: On while the cloud reports the device as online and Home Assistant receives its live data. It can be off for a short time while the sensors keep their values, see [Sensors Unavailable](#sensors-unavailable). Stays available when the device is offline, so you can use it in automations. *(diagnostic)*
 - **Network Connected**: Network connectivity status *(diagnostic)*
 - **Regeneration Active**: Indicates if regeneration is in progress
 
@@ -199,7 +199,7 @@ automation:
 
 ## Known Limitations
 
-- **Cloud only**: the integration needs the i-Lex Connect cloud. When the cloud or your internet connection is down, the entities are unavailable. The local API of the device is not used.
+- **Cloud only**: the integration needs the i-Lex Connect cloud. When the cloud or your internet connection is down for more than one update, the entities are unavailable. The local API of the device is not used.
 - **Read only**: you cannot change settings or start a regeneration from Home Assistant.
 - **Polling delay**: values are at most 30 seconds old in Home Assistant, plus the time the device takes to report to the cloud. Short bursts of flow can be missed.
 - **Water hardness** is shown in French degrees (°fH), as the device reports it. 1 °fH = 0.56 °dH.
@@ -242,7 +242,9 @@ If no devices appear after configuration:
 
 ### Sensors Unavailable
 
-When the device is offline in the i-Lex Connect cloud, or its live data cannot be fetched, its sensors are unavailable instead of showing outdated values, and **Connected** is off. They recover on their own once the device is back online; no reload is needed.
+Short interruptions are bridged: a dropped connection is retried, and the sensors keep their last values when a single update fails. The cloud can also report the device as *connecting* while it still passes on values. **Connected** is then off, but the sensors keep working until the device has reported nothing new for 30 minutes.
+
+When the device is offline in the i-Lex Connect cloud, or its live data cannot be fetched twice in a row, its sensors are unavailable instead of showing outdated values, and **Connected** is off. They recover on their own once the device is back online; no reload is needed.
 
 The integration logs one line at info level when a device becomes unavailable (with the reason) and one when it is available again.
 

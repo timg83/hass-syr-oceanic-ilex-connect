@@ -31,6 +31,7 @@ DEVICES: dict[str, Any] = {"results": [{"serial": SERIAL, "dtype": "L20"}]}
 
 LIVE_DATA: dict[str, Any] = {
     "status": "online",
+    "getDAT": "10:00:00 27.12.2026",
     "firmware_version": "2.1",
     "getPRS": "4.2",
     "getFLO": "0",
@@ -63,6 +64,13 @@ LIVE_DATA: dict[str, Any] = {
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
     """Enable custom integrations in all tests."""
+
+
+@pytest.fixture(autouse=True)
+def no_retry_delay() -> Generator[None]:
+    """Retry dropped connections without waiting."""
+    with patch(f"custom_components.{DOMAIN}.api.RETRY_DELAYS", (0, 0)):
+        yield
 
 
 @pytest.fixture

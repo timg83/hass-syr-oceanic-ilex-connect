@@ -108,7 +108,7 @@ class ILexBinarySensor(ILexEntity, BinarySensorEntity):
         super().__init__(coordinator, serial)
         self.entity_description = description
         self._attr_unique_id = f"{serial}_{description.key}"
-        self._requires_online = not description.connection
+        self._requires_current = not description.connection
 
     @property
     def is_on(self) -> bool | None:
