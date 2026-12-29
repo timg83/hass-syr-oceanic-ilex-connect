@@ -37,7 +37,6 @@ STEP_USER_DATA_SCHEMA = vol.Schema(
 
 async def validate_input(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, Any]:
     """Validate the user input allows us to connect."""
-    # Validation must not replace the authentication cookies of a loaded entry.
     session = async_create_clientsession(hass, auto_cleanup=False)
     try:
         client = ILexClient(session, data[CONF_USERNAME], data[CONF_PASSWORD])

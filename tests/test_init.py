@@ -142,14 +142,12 @@ async def test_account_sessions_are_isolated(
     sessions: list[aiohttp.ClientSession] = []
 
     async def login(client: ILexClient) -> None:
-        # Simulate the cloud setting its cookie on each successful login.
         sessions.append(client._session)
         client._session.cookie_jar.update_cookies(
             {"session": client._username}, response_url=URL(LOGIN_URL)
         )
 
-    # Mock API methods rather than HA's session factory to exercise its
-    # actual cleanup hooks and shared connector without making HTTP requests.
+    # aioclient_mock bypasses Home Assistant's session cleanup hooks.
     with (
         patch.object(ILexClient, "login", login),
         patch.object(ILexClient, "get_devices", return_value={"results": []}),

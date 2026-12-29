@@ -27,7 +27,6 @@ type ILexConfigEntry = ConfigEntry[ILexDataUpdateCoordinator]
 async def async_setup_entry(hass: HomeAssistant, entry: ILexConfigEntry) -> bool:
     """Set up Syr Oceanic i-Lex Connect from a config entry."""
     _LOGGER.debug("Setting up Syr Oceanic i-Lex Connect integration")
-    # Authentication cookies must be isolated per config entry.
     session = async_create_clientsession(hass)
     api = ILexClient(
         session=session,
