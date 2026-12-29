@@ -10,7 +10,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.device_registry import DeviceEntry
 
 from .api import ILexAuthError, ILexClient
@@ -27,7 +27,8 @@ type ILexConfigEntry = ConfigEntry[ILexDataUpdateCoordinator]
 async def async_setup_entry(hass: HomeAssistant, entry: ILexConfigEntry) -> bool:
     """Set up Syr Oceanic i-Lex Connect from a config entry."""
     _LOGGER.debug("Setting up Syr Oceanic i-Lex Connect integration")
-    session = async_get_clientsession(hass)
+    # Authentication cookies must be isolated per config entry.
+    session = async_create_clientsession(hass)
     api = ILexClient(
         session=session,
         username=entry.data["username"],

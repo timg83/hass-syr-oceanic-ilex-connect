@@ -12,8 +12,13 @@ from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.aiohttp_client import async_create_clientsession
 import homeassistant.helpers.config_validation as cv
+from homeassistant.helpers.selector import (
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 
 from .api import ILexAuthError, ILexClient
 from .const import DOMAIN
@@ -23,22 +28,27 @@ _LOGGER = logging.getLogger(__name__)
 STEP_USER_DATA_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_USERNAME): cv.string,
-        vol.Required(CONF_PASSWORD): cv.string,
+        vol.Required(CONF_PASSWORD): TextSelector(
+            TextSelectorConfig(type=TextSelectorType.PASSWORD)
+        ),
     }
 )
 
 
 async def validate_input(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, Any]:
     """Validate the user input allows us to connect."""
-    session = async_get_clientsession(hass)
-    client = ILexClient(session, data[CONF_USERNAME], data[CONF_PASSWORD])
-
+    # Validation must not replace the authentication cookies of a loaded entry.
+    session = async_create_clientsession(hass, auto_cleanup=False)
     try:
+        client = ILexClient(session, data[CONF_USERNAME], data[CONF_PASSWORD])
         await client.login()
     except ILexAuthError as err:
         raise InvalidAuth from err
     except (aiohttp.ClientError, TimeoutError) as err:
         raise CannotConnect from err
+    finally:
+        # Home Assistant owns the shared connector; detach only this session.
+        session.detach()
 
     return {"title": "Syr Oceanic i-Lex Connect"}
 
@@ -106,7 +116,13 @@ class ILexConfigFlow(ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="reauth_confirm",
-            data_schema=vol.Schema({vol.Required(CONF_PASSWORD): cv.string}),
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_PASSWORD): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                    )
+                }
+            ),
             description_placeholders={CONF_USERNAME: reauth_entry.data[CONF_USERNAME]},
             errors=errors,
         )
