@@ -32,8 +32,6 @@ The integration adds every Oceanic device of the account. Devices of other brand
 <!-- ha-marketplace:exclude-start -->
 ### Marketplace (Home Assistant 2026.11 and newer)
 
-Syr Oceanic i-Lex Connect is available in the Marketplace catalog. No GitHub account is required to install it from the catalog.
-
 1. Go to **Settings → Marketplace**. The first time, accept the community-content warning.
 2. Search for **Syr Oceanic i-Lex Connect** and open the integration.
 3. Select **Install**, check the version, and select **Install** again.
@@ -42,10 +40,6 @@ Syr Oceanic i-Lex Connect is available in the Marketplace catalog. No GitHub acc
 You can also open the integration directly in your Marketplace using this button:
 
 [![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=timg83&repository=hass-syr-oceanic-ilex-connect&category=integration)
-
-If the integration does not appear in the catalog yet, allow time for the catalog to refresh. Alternatively, the button lets you add the repository from its link, which requires connecting a GitHub account.
-
-Already installed it through HACS? You don't need to do anything. Home Assistant moved it to the Marketplace when you updated to 2026.11, and it keeps receiving updates.
 
 <details>
 <summary>HACS (Home Assistant 2026.10 and older)</summary>
