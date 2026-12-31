@@ -30,21 +30,16 @@ The integration adds every Oceanic device of the account. Devices of other brand
 ## Installation
 
 <!-- ha-marketplace:exclude-start -->
-[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=timg83&repository=hass-syr-oceanic-ilex-connect&category=integration)
-
-The button opens Syr Oceanic i-Lex Connect in the Marketplace of your Home Assistant, and offers to add the repository first.
-
 ### Marketplace (Home Assistant 2026.11 and newer)
 
-This integration is not in the Marketplace catalog yet, so you add it from its link. Click the button, or:
-
 1. Go to **Settings → Marketplace**. The first time, accept the community-content warning.
-2. In the upper-right corner, select **Add from link**.
-3. Under **GitHub link**, enter `timg83/hass-syr-oceanic-ilex-connect` and select **Add**. If you have not connected GitHub yet, the Marketplace asks you to do so first.
-4. Open **Syr Oceanic i-Lex Connect**, select **Install**, check the version, and select **Install** again.
-5. Continue with [Configuration](#configuration). If Home Assistant asks for a restart, restart first.
+2. Search for **Syr Oceanic i-Lex Connect** and open the integration.
+3. Select **Install**, check the version, and select **Install** again.
+4. Continue with [Configuration](#configuration). If Home Assistant asks for a restart, restart first.
 
-Already installed it through HACS? You don't need to do anything. Home Assistant moved it to the Marketplace when you updated to 2026.11, and it keeps receiving updates.
+You can also open the integration directly in your Marketplace using this button:
+
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=timg83&repository=hass-syr-oceanic-ilex-connect&category=integration)
 
 <details>
 <summary>HACS (Home Assistant 2026.10 and older)</summary>
